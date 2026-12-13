@@ -1,0 +1,22 @@
+[Unit]
+Description=CET322 Course Notice Board web application
+After=network.target noticeboard-mongo.service
+Wants=noticeboard-mongo.service
+
+[Service]
+User=noticeboard
+Group=noticeboard
+WorkingDirectory=/opt/course-notice-board
+EnvironmentFile=/etc/course-notice-board/web.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=APP_BIND=127.0.0.1
+Environment=APP_PORT=8008
+Environment=MONGO_HOST=127.0.0.1
+Environment=MONGO_PORT=27018
+Environment="DEPLOYMENT_LABEL=Ubuntu VM"
+ExecStart=/opt/course-notice-board/.venv/bin/python -m noticeboard.web
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Course announcements, lab reminders, and deadlines.">
+  <title>Course Notice Board</title>
+  <link rel="stylesheet" href="/static/board.css">
+  <script defer src="/static/board.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="brand" href="/" aria-label="Course Notice Board home">
+        <span class="brand-mark" aria-hidden="true">C</span>
+        <span>Course Board</span>
+      </a>
+      <div class="account-actions">
+        <span id="student-profile" hidden></span>
+        <button type="button" id="student-toggle" aria-controls="student" aria-expanded="false">Student sign-in</button>
+        <button type="button" id="student-sign-out" hidden>Sign out</button>
+        <button type="button" id="instructor-toggle" aria-controls="instructor" aria-expanded="false">Instructor sign-in</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">Course Notice Board</h1>
+      <p>Find course announcements, lab reminders, and deadlines.</p>
+    </section>
+
+    <section class="panel" id="student" hidden aria-labelledby="student-title">
+      <div class="section-heading">
+        <h2 id="student-title">Student sign-in</h2>
+      </div>
+      <form id="student-login" class="login-row">
+        <label>Username<input name="username" value="student" autocomplete="username" required></label>
+        <label>Student password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Sign in as student</button>
+      </form>
+      <p class="status" id="student-status" role="status"></p>
+    </section>
+
+    <section class="panel" id="instructor" hidden aria-labelledby="instructor-title">
+      <div class="section-heading">
+        <h2 id="instructor-title">Instructor sign-in</h2>
+        <button type="button" class="secondary" id="sign-out" hidden>Sign out</button>
+      </div>
+      <form id="login-form" class="login-row">
+        <label>Instructor password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Unlock editor</button>
+      </form>
+      <form id="notice-form" hidden>
+        <div class="form-grid">
+          <label>Course code<input name="course" value="CET322" maxlength="16" required></label>
+          <label>Type<select name="type">
+            <option value="announcement">Announcement</option>
+            <option value="lab">Lab reminder</option>
+            <option value="deadline">Deadline</option>
+          </select></label>
+          <label>Due date<input name="due_date" type="date"></label>
+        </div>
+        <label>Title<input name="title" maxlength="100" required></label>
+        <label>Message<textarea name="body" rows="4" maxlength="1400" required></textarea></label>
+        <label class="checkbox"><input name="pinned" type="checkbox"> Pin to the top</label>
+        <div class="form-actions">
+          <button type="submit" id="publish">Publish notice</button>
+          <button type="button" class="secondary" id="cancel-edit" hidden>Cancel edit</button>
+        </div>
+      </form>
+      <p class="status" id="instructor-status" role="status"></p>
+    </section>
+
+    <section aria-labelledby="announcements-title">
+      <div class="section-heading">
+        <h2 id="announcements-title">Announcements</h2>
+        <span id="notice-count"></span>
+      </div>
+      <div class="filters">
+        <label class="search">Search notices<input id="search" type="search" placeholder="Title or message" maxlength="80"></label>
+        <label>Course<select id="course-filter"><option value="">All courses</option></select></label>
+        <label>Type<select id="type-filter">
+          <option value="">All types</option>
+          <option value="announcement">Announcement</option>
+          <option value="lab">Lab reminder</option>
+          <option value="deadline">Deadline</option>
+        </select></label>
+        <label id="view-label" hidden>View<select id="view-filter">
+          <option value="published">Published</option>
+          <option value="archived">Archived</option>
+        </select></label>
+      </div>
+      <p id="board-status" class="status" role="status">Loading announcements…</p>
+      <div id="notice-list" class="notice-list"></div>
+      <button type="button" id="retry" class="secondary" hidden>Try again</button>
+    </section>
+
+    <footer id="deployment" hidden></footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,53 @@
+name: course-notice-board
+
+services:
+  web:
+    image: course-notice-board:2.1.0
+    pull_policy: never
+    build: .
+    environment:
+      INSTRUCTOR_PASSWORD: ${INSTRUCTOR_PASSWORD:?Run python scripts/init_env.py first}
+      STUDENT_PASSWORD: ${STUDENT_PASSWORD:?Run python scripts/init_env.py first}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Run python scripts/init_env.py first}
+      MONGO_HOST: db
+      DEPLOYMENT_LABEL: Docker
+    ports:
+      - "127.0.0.1:${BOARD_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/readyz', timeout=5).close()"]
+      interval: 5s
+      timeout: 6s
+      retries: 18
+
+  db:
+    image: mongo:8.0
+    command: ["mongod", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Run python scripts/init_env.py first}
+      MONGO_INITDB_DATABASE: noticeboard
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Run python scripts/init_env.py first}
+    volumes:
+      - mongo-data:/data/db
+      - ./deploy/mongo/init.js:/docker-entrypoint-initdb.d/10-noticeboard.js:ro
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --nodb
+        - --eval
+        - >-
+          const board = new Mongo('mongodb://db:27017/?directConnection=true').getDB('noticeboard');
+          const login = board.auth('noticeboard', process.env.MONGO_APP_PASSWORD);
+          quit(login.ok === 1 && board.runCommand({ping: 1}).ok === 1 ? 0 : 1);
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 12s
+
+volumes:
+  mongo-data:

@@ -1,0 +1,14 @@
+[Unit]
+Description=Course Notice Board MongoDB
+After=network.target
+
+[Service]
+User=noticeboard
+Group=noticeboard
+Environment=MONGO_BIND=127.0.0.1
+ExecStart=/usr/bin/mongod --auth --nounixsocket --dbpath /var/lib/course-notice-board/mongo-data --port 27018 --bind_ip ${MONGO_BIND} --wiredTigerCacheSizeGB 0.25
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!requirements.txt
+!noticeboard/
+!noticeboard/**
+**/__pycache__/
+**/*.pyc
