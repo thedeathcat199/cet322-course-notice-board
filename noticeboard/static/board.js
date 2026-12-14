@@ -18,13 +18,38 @@ const view = byId("view-filter");
 const course = byId("course-filter");
 const type = byId("type-filter");
 const search = byId("search");
+const reader = byId("reader");
+const clearFilters = byId("clear-filters");
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+const todayFormat = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+const clockFormat = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
 const typeNames = { announcement: "Announcement", lab: "Lab reminder", deadline: "Deadline" };
 let password = "";
 let studentPassword = "";
 let editing = "";
 let loadVersion = 0;
 let searchTimer;
+let currentNotices = [];
+let readerIndex = 0;
+
+function updateClock() {
+  const now = new Date();
+  byId("today").textContent = todayFormat.format(now);
+  byId("local-time").textContent = clockFormat.format(now);
+  setTimeout(updateClock, 60000 - (now.getTime() % 60000));
+}
+
+function icon(name, className = "") {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "icon " + className);
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(ns, "use");
+  use.setAttribute("href", "/static/icons.svg#" + name);
+  svg.append(use);
+  return svg;
+}
 
 function element(tag, text = "", className = "") {
   const node = document.createElement(tag);
@@ -57,19 +82,29 @@ async function api(path, { method = "GET", data, instructorSecret = password, st
 }
 
 function openInstructor() {
-  setStudentPanel(false);
-  instructor.hidden = false;
+  instructor.showModal();
   instructorToggle.setAttribute("aria-expanded", "true");
 }
 
-function setStudentPanel(open) {
-  student.hidden = !open;
-  studentToggle.setAttribute("aria-expanded", String(open));
-  if (open) {
-    instructor.hidden = true;
-    instructorToggle.setAttribute("aria-expanded", "false");
-    studentForm.elements.password.focus();
-  }
+for (const dialog of document.querySelectorAll("dialog")) {
+  dialog.querySelector(".close").addEventListener("click", () => dialog.close());
+}
+reader.addEventListener("click", (event) => {
+  if (event.target !== reader) return;
+  const rect = reader.getBoundingClientRect();
+  if (event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom) reader.close();
+});
+for (const [dialog, toggle, login, status] of [
+  [student, studentToggle, studentForm, studentStatus],
+  [instructor, instructorToggle, loginForm, instructorStatus],
+]) {
+  dialog.addEventListener("close", () => {
+    toggle.setAttribute("aria-expanded", "false");
+    login.elements.password.value = "";
+    setStatus(status);
+    if (dialog === instructor && editing) resetEditor();
+  });
 }
 
 function resetEditor() {
@@ -120,24 +155,73 @@ async function changeState(notice, button, status) {
   }
 }
 
-function dateElement(value, prefix = "") {
+function dateElement(value, prefix = "", short = false) {
   const dateValue = value.length === 10 ? value + "T12:00:00" : value;
-  const time = element("time", prefix + dateFormat.format(new Date(dateValue)));
+  const date = new Date(dateValue);
+  const time = element("time", prefix + (short ? shortDate : dateFormat).format(date));
   time.dateTime = value;
+  time.title = prefix + dateFormat.format(date);
   return time;
 }
 
-function noticeCard(notice) {
-  const article = element("article", "", notice.pinned ? "notice pinned" : "notice");
+function noticeMeta(notice) {
   const metadata = element("div", "", "notice-meta");
-  metadata.append(element("span", notice.course, "course"), element("span", typeNames[notice.type], "type"));
-  if (notice.pinned) metadata.append(element("span", "Pinned", "pin"));
-  article.append(metadata, element("h3", notice.title), element("p", notice.body, "notice-body"));
+  metadata.append(icon(notice.type, "art"), element("span", typeNames[notice.type], "type"));
+  if (notice.pinned) {
+    const pin = element("span", "", "pin");
+    pin.title = "Pinned";
+    pin.append(icon("pin"), element("span", "Pinned", "sr-only"));
+    metadata.append(pin);
+  }
+  return metadata;
+}
 
+function noticeDetails(notice, full = false) {
   const details = element("div", "", "notice-details");
-  details.append(dateElement(notice.created_at, "Posted "));
-  if (notice.due_date) details.append(dateElement(notice.due_date, "Due "));
-  article.append(details);
+  details.append(element("span", notice.course, "course"));
+  if (!notice.due_date || full) details.append(dateElement(notice.created_at, "Posted ", !full));
+  if (notice.due_date) {
+    const due = dateElement(notice.due_date, "Due ", !full);
+    due.className = "due";
+    details.append(due);
+  }
+  if (!full) details.append(icon("arrow"));
+  return details;
+}
+
+function showNotice(index) {
+  const notice = currentNotices[index];
+  if (!notice) return;
+  readerIndex = index;
+  reader.dataset.type = notice.type;
+  byId("reader-meta").replaceChildren(noticeMeta(notice));
+  const title = element("h2", notice.title);
+  title.id = "reader-title";
+  byId("reader-content").replaceChildren(title, element("p", notice.body, "notice-body"), noticeDetails(notice, true));
+  byId("position").textContent = (index + 1) + " of " + currentNotices.length;
+  byId("previous").disabled = index === 0;
+  byId("next").disabled = index === currentNotices.length - 1;
+  if (!reader.open) reader.showModal();
+  reader.scrollTop = 0;
+}
+
+byId("previous").addEventListener("click", () => showNotice(readerIndex - 1));
+byId("next").addEventListener("click", () => showNotice(readerIndex + 1));
+reader.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowLeft") showNotice(readerIndex - 1);
+  if (event.key === "ArrowRight") showNotice(readerIndex + 1);
+});
+
+function noticeCard(notice, index) {
+  const article = element("article", "", notice.pinned ? "notice pinned" : "notice");
+  article.dataset.type = notice.type;
+  const heading = element("h3");
+  const open = element("button", notice.title, "notice-open");
+  open.type = "button";
+  open.setAttribute("aria-haspopup", "dialog");
+  open.addEventListener("click", () => showNotice(index));
+  heading.append(open);
+  article.append(noticeMeta(notice), heading, element("p", notice.body, "notice-body"), noticeDetails(notice));
 
   if (password) {
     const actions = element("div", "", "notice-actions");
@@ -151,9 +235,11 @@ function noticeCard(notice) {
 }
 
 async function loadNotices(message = "") {
+  clearTimeout(searchTimer);
   const version = ++loadVersion;
   const params = new URLSearchParams({ course: course.value, type: type.value, q: search.value, state: view.value });
   retry.hidden = true;
+  clearFilters.hidden = true;
   try {
     const result = await api("/api/notices?" + params);
     if (version !== loadVersion) return;
@@ -162,10 +248,15 @@ async function loadNotices(message = "") {
     if (selected && !result.courses.includes(selected)) options.push(new Option(selected, selected));
     course.replaceChildren(new Option("All courses", ""), ...options);
     course.value = selected;
-    list.replaceChildren(...result.notices.map(noticeCard));
-    byId("notice-count").textContent = result.notices.length === 100 ? "Showing 100" : String(result.notices.length);
-    setStatus(boardStatus, message || (result.notices.length ? "" : "No notices match these filters."), message ? "success" : "");
-    byId("deployment").textContent = result.deployment + " · Instance " + result.instance;
+    if (reader.open) reader.close();
+    currentNotices = result.notices;
+    list.replaceChildren(...currentNotices.map(noticeCard));
+    byId("notice-count").textContent = currentNotices.length === 100 ? "100+" : String(currentNotices.length);
+    const filtered = Boolean(search.value || course.value || type.value);
+    const empty = filtered ? "No notices match these filters." : "There are no notices in this view.";
+    clearFilters.hidden = !filtered || currentNotices.length > 0;
+    setStatus(boardStatus, message || (currentNotices.length ? "" : empty), message ? "success" : "");
+    byId("deployment").replaceChildren(element("span", result.deployment + " · Instance " + result.instance));
     byId("deployment").hidden = false;
   } catch (error) {
     if (version !== loadVersion) return;
@@ -177,13 +268,8 @@ async function loadNotices(message = "") {
 }
 
 instructorToggle.addEventListener("click", () => {
-  if (instructor.hidden) {
-    openInstructor();
-    (password ? form.elements.title : loginForm.elements.password).focus();
-  } else {
-    instructor.hidden = true;
-    instructorToggle.setAttribute("aria-expanded", "false");
-  }
+  openInstructor();
+  (password ? form.elements.title : loginForm.elements.password).focus();
 });
 
 loginForm.addEventListener("submit", async (event) => {
@@ -196,6 +282,7 @@ loginForm.addEventListener("submit", async (event) => {
   setStatus(instructorStatus);
   try {
     await api("/api/instructor", { method: "POST", instructorSecret: secret });
+    if (!instructor.open) return;
     password = secret;
     loginForm.reset();
     loginForm.hidden = true;
@@ -203,7 +290,7 @@ loginForm.addEventListener("submit", async (event) => {
     byId("sign-out").hidden = false;
     byId("view-label").hidden = false;
     studentToggle.hidden = true;
-    instructorToggle.textContent = "Notice editor";
+    byId("instructor-action").textContent = "New notice";
     resetEditor();
     form.elements.title.focus();
     await loadNotices();
@@ -217,7 +304,11 @@ loginForm.addEventListener("submit", async (event) => {
   }
 });
 
-studentToggle.addEventListener("click", () => setStudentPanel(student.hidden));
+studentToggle.addEventListener("click", () => {
+  student.showModal();
+  studentToggle.setAttribute("aria-expanded", "true");
+  studentForm.elements.password.focus();
+});
 studentForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const secret = studentForm.elements.password.value;
@@ -230,9 +321,10 @@ studentForm.addEventListener("submit", async (event) => {
     const profile = await api("/api/student", {
       method: "POST", data: { username: studentForm.elements.username.value }, studentSecret: secret,
     });
+    if (!student.open) return;
     studentPassword = secret;
     studentForm.reset();
-    setStudentPanel(false);
+    student.close();
     studentProfile.textContent = profile.name + " · Read-only";
     studentProfile.hidden = false;
     studentSignOut.hidden = false;
@@ -269,16 +361,15 @@ byId("sign-out").addEventListener("click", () => {
   form.hidden = true;
   loginForm.hidden = false;
   studentToggle.hidden = false;
-  instructorToggle.textContent = "Instructor sign-in";
+  byId("instructor-action").textContent = "Instructor sign-in";
   setStatus(instructorStatus);
   resetEditor();
-  loginForm.elements.password.focus();
+  instructorToggle.focus();
   loadNotices();
 });
 byId("cancel-edit").addEventListener("click", () => {
   resetEditor();
-  setStatus(instructorStatus);
-  form.elements.title.focus();
+  instructor.close();
 });
 
 form.addEventListener("submit", async (event) => {
@@ -289,27 +380,54 @@ form.addEventListener("submit", async (event) => {
     type: fields.get("type"), due_date: fields.get("due_date"), pinned: form.elements.pinned.checked,
   };
   publish.disabled = true;
+  instructor.querySelector(".close").disabled = true;
   setStatus(instructorStatus, "Saving…");
   try {
     await api(editing ? "/api/notices/" + editing : "/api/notices", { method: editing ? "PUT" : "POST", data });
-    setStatus(instructorStatus, editing ? "Changes saved." : "Notice published.", "success");
+    const message = editing ? "Changes saved." : "Notice published.";
     if (!editing) view.value = "published";
     course.value = "";
     type.value = "";
     search.value = "";
     resetEditor();
-    await loadNotices();
+    instructor.close();
+    await loadNotices(message);
+    boardStatus.scrollIntoView({ block: "nearest" });
   } catch (error) {
     setStatus(instructorStatus, error.message, "error");
   } finally {
     publish.disabled = false;
+    instructor.querySelector(".close").disabled = false;
   }
 });
+instructor.addEventListener("cancel", (event) => {
+  if (publish.disabled) event.preventDefault();
+});
 
-for (const filter of [view, course, type]) filter.addEventListener("change", () => loadNotices());
+function filterNotices() {
+  const board = document.querySelector(".board");
+  if (board.getBoundingClientRect().top < 0) board.scrollIntoView();
+  loadNotices();
+}
+for (const filter of [view, course, type]) filter.addEventListener("change", filterNotices);
 search.addEventListener("input", () => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => loadNotices(), 180);
+  searchTimer = setTimeout(filterNotices, 180);
 });
 retry.addEventListener("click", () => loadNotices());
+clearFilters.addEventListener("click", () => {
+  search.value = "";
+  course.value = "";
+  type.value = "";
+  search.focus();
+  filterNotices();
+});
+for (const mode of ["grid", "list"]) {
+  byId(mode + "-layout").addEventListener("click", () => {
+    list.classList.toggle("compact", mode === "list");
+    byId("grid-layout").setAttribute("aria-pressed", String(mode === "grid"));
+    byId("list-layout").setAttribute("aria-pressed", String(mode === "list"));
+  });
+}
+updateClock();
 loadNotices();

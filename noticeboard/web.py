@@ -16,9 +16,13 @@ STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/static/board.css": ("board.css", "text/css; charset=utf-8"),
     "/static/board.js": ("board.js", "text/javascript; charset=utf-8"),
+    "/static/night-city.png": ("night-city.png", "image/png"),
+    "/static/icons.svg": ("icons.svg", "image/svg+xml"),
+    "/static/jersey.woff2": ("jersey.woff2", "font/woff2"),
+    "/static/dm-sans.woff2": ("dm-sans.woff2", "font/woff2"),
 }
 NOTICE_ROUTE = re.compile(r"/api/notices/([a-zA-Z0-9-]{1,60})")
-DEMO_STUDENT = {"username": "student", "name": "Demo Student", "role": "student"}
+DEMO_STUDENT = {"username": "student", "name": "Student", "role": "student"}
 
 
 def notice_filters(query):

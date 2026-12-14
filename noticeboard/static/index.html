@@ -3,100 +3,150 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0a27">
   <meta name="description" content="Course announcements, lab reminders, and deadlines.">
   <title>Course Notice Board</title>
+  <link rel="preload" href="/static/jersey.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/night-city.png" as="image">
   <link rel="stylesheet" href="/static/board.css">
   <script defer src="/static/board.js"></script>
 </head>
 <body>
   <header class="masthead">
-    <div class="shell masthead-inner">
-      <a class="brand" href="/" aria-label="Course Notice Board home">
-        <span class="brand-mark" aria-hidden="true">C</span>
-        <span>Course Board</span>
+    <div class="masthead-inner">
+      <a class="brand" href="/" aria-label="CampusNet home">
+        <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#book"/></svg>
+        <span>Campus<span>Net</span></span>
       </a>
       <div class="account-actions">
         <span id="student-profile" hidden></span>
-        <button type="button" id="student-toggle" aria-controls="student" aria-expanded="false">Student sign-in</button>
-        <button type="button" id="student-sign-out" hidden>Sign out</button>
-        <button type="button" id="instructor-toggle" aria-controls="instructor" aria-expanded="false">Instructor sign-in</button>
+        <button type="button" id="student-toggle" aria-controls="student" aria-haspopup="dialog" aria-expanded="false">
+          <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#cap"/></svg>Student sign-in
+        </button>
+        <button type="button" class="secondary" id="student-sign-out" hidden>Sign out</button>
+        <button type="button" id="instructor-toggle" aria-controls="instructor" aria-haspopup="dialog" aria-expanded="false">
+          <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#teacher"/></svg>
+          <span id="instructor-action">Instructor sign-in</span>
+        </button>
+        <button type="button" class="secondary" id="sign-out" hidden>Sign out</button>
       </div>
     </div>
   </header>
-
   <main class="shell">
     <section class="intro" aria-labelledby="page-title">
-      <h1 id="page-title">Course Notice Board</h1>
-      <p>Find course announcements, lab reminders, and deadlines.</p>
+      <div class="title-line">
+        <svg class="spark" aria-hidden="true"><use href="/static/icons.svg#star"/></svg>
+        <h1 id="page-title">Course Notice Board</h1>
+        <svg class="spark" aria-hidden="true"><use href="/static/icons.svg#star"/></svg>
+      </div>
+      <div class="today">
+        <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#date"/></svg><time id="today"></time>
+        <span class="divider"></span>
+        <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#clock"/></svg><time id="local-time"></time>
+      </div>
     </section>
 
-    <section class="panel" id="student" hidden aria-labelledby="student-title">
-      <div class="section-heading">
-        <h2 id="student-title">Student sign-in</h2>
+    <section class="board" aria-labelledby="announcements-title">
+      <div class="board-head">
+        <div class="section-heading">
+          <svg class="folder icon" aria-hidden="true"><use href="/static/icons.svg#folder"/></svg>
+          <h2 id="announcements-title">Announcements</h2>
+          <span id="notice-count" aria-live="polite"></span>
+        </div>
+        <div class="layout-controls" role="group" aria-label="Notice layout">
+          <button type="button" id="grid-layout" aria-pressed="true" title="Grid view" aria-label="Grid view"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#grid"/></svg></button>
+          <button type="button" id="list-layout" aria-pressed="false" title="List view" aria-label="List view"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#list"/></svg></button>
+        </div>
       </div>
-      <form id="student-login" class="login-row">
-        <label>Username<input name="username" value="student" autocomplete="username" required></label>
-        <label>Student password<input name="password" type="password" autocomplete="current-password" required></label>
-        <button type="submit">Sign in as student</button>
-      </form>
-      <p class="status" id="student-status" role="status"></p>
-    </section>
-
-    <section class="panel" id="instructor" hidden aria-labelledby="instructor-title">
-      <div class="section-heading">
-        <h2 id="instructor-title">Instructor sign-in</h2>
-        <button type="button" class="secondary" id="sign-out" hidden>Sign out</button>
-      </div>
-      <form id="login-form" class="login-row">
-        <label>Instructor password<input name="password" type="password" autocomplete="current-password" required></label>
-        <button type="submit">Unlock editor</button>
-      </form>
-      <form id="notice-form" hidden>
-        <div class="form-grid">
-          <label>Course code<input name="course" value="CET322" maxlength="16" required></label>
-          <label>Type<select name="type">
+      <div class="filters">
+        <label class="search">
+          <span class="sr-only">Search notices</span>
+          <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#search"/></svg>
+          <input id="search" type="search" placeholder="Search notices…" maxlength="80">
+        </label>
+        <label><span class="sr-only">Course</span>
+          <select id="course-filter"><option value="">All courses</option></select>
+          <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#down"/></svg>
+        </label>
+        <label><span class="sr-only">Type</span>
+          <select id="type-filter">
+            <option value="">All types</option>
             <option value="announcement">Announcement</option>
             <option value="lab">Lab reminder</option>
             <option value="deadline">Deadline</option>
-          </select></label>
-          <label>Due date<input name="due_date" type="date"></label>
-        </div>
-        <label>Title<input name="title" maxlength="100" required></label>
-        <label>Message<textarea name="body" rows="4" maxlength="1400" required></textarea></label>
-        <label class="checkbox"><input name="pinned" type="checkbox"> Pin to the top</label>
-        <div class="form-actions">
-          <button type="submit" id="publish">Publish notice</button>
-          <button type="button" class="secondary" id="cancel-edit" hidden>Cancel edit</button>
-        </div>
-      </form>
-      <p class="status" id="instructor-status" role="status"></p>
-    </section>
-
-    <section aria-labelledby="announcements-title">
-      <div class="section-heading">
-        <h2 id="announcements-title">Announcements</h2>
-        <span id="notice-count"></span>
+          </select>
+          <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#down"/></svg>
+        </label>
+        <label id="view-label" hidden><span class="sr-only">View</span>
+          <select id="view-filter">
+            <option value="published">Published</option>
+            <option value="archived">Archived</option>
+          </select>
+          <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#down"/></svg>
+        </label>
       </div>
-      <div class="filters">
-        <label class="search">Search notices<input id="search" type="search" placeholder="Title or message" maxlength="80"></label>
-        <label>Course<select id="course-filter"><option value="">All courses</option></select></label>
-        <label>Type<select id="type-filter">
-          <option value="">All types</option>
+      <p id="board-status" class="status" role="status">Loading announcements…</p>
+      <button type="button" id="retry" class="secondary" hidden>Try again</button>
+      <button type="button" id="clear-filters" class="secondary" hidden>Clear filters</button>
+      <div id="notice-list" class="notice-list"></div>
+    </section>
+    <footer id="deployment" hidden></footer>
+  </main>
+
+  <dialog class="panel" id="student" aria-labelledby="student-title">
+    <div class="section-heading">
+      <h2 id="student-title">Student sign-in</h2>
+      <button type="button" class="close" aria-label="Close student sign-in">×</button>
+    </div>
+    <form id="student-login" class="login-row">
+      <label>Username<input name="username" value="student" autocomplete="username" required></label>
+      <label>Student password<input name="password" type="password" autocomplete="current-password" required autofocus></label>
+      <button type="submit">Sign in as student</button>
+    </form>
+    <p class="status" id="student-status" role="status"></p>
+  </dialog>
+
+  <dialog class="panel" id="instructor" aria-labelledby="instructor-title">
+    <div class="section-heading">
+      <h2 id="instructor-title">Instructor sign-in</h2>
+      <button type="button" class="close" aria-label="Close instructor panel">×</button>
+    </div>
+    <form id="login-form" class="login-row">
+      <label>Instructor password<input name="password" type="password" autocomplete="current-password" required autofocus></label>
+      <button type="submit">Unlock editor</button>
+    </form>
+    <form id="notice-form" hidden>
+      <div class="form-grid">
+        <label>Course code<input name="course" value="CET322" maxlength="16" required></label>
+        <label>Type<select name="type">
           <option value="announcement">Announcement</option>
           <option value="lab">Lab reminder</option>
           <option value="deadline">Deadline</option>
         </select></label>
-        <label id="view-label" hidden>View<select id="view-filter">
-          <option value="published">Published</option>
-          <option value="archived">Archived</option>
-        </select></label>
+        <label>Due date<input name="due_date" type="date"></label>
       </div>
-      <p id="board-status" class="status" role="status">Loading announcements…</p>
-      <div id="notice-list" class="notice-list"></div>
-      <button type="button" id="retry" class="secondary" hidden>Try again</button>
-    </section>
+      <label>Title<input name="title" maxlength="100" required></label>
+      <label>Message<textarea name="body" rows="5" maxlength="1400" required></textarea></label>
+      <label class="checkbox"><input name="pinned" type="checkbox"> Pin to the top</label>
+      <div class="form-actions">
+        <button type="submit" id="publish">Publish notice</button>
+        <button type="button" class="secondary" id="cancel-edit" hidden>Cancel edit</button>
+      </div>
+    </form>
+    <p class="status" id="instructor-status" role="status"></p>
+  </dialog>
 
-    <footer id="deployment" hidden></footer>
-  </main>
+  <dialog id="reader" class="panel" aria-labelledby="reader-title">
+    <div class="section-heading">
+      <div id="reader-meta"></div>
+      <button type="button" class="close" aria-label="Close notice" autofocus>×</button>
+    </div>
+    <div id="reader-content" aria-live="polite"></div>
+    <div class="reader-nav">
+      <button type="button" id="previous" class="secondary">Previous</button>
+      <span id="position"></span>
+      <button type="button" id="next" class="secondary">Next</button>
+    </div>
+  </dialog>
 </body>
 </html>

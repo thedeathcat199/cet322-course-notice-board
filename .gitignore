@@ -5,3 +5,10 @@ __pycache__/
 *.db-shm
 *.db-wal
 /evidence/
+/.bare/
+/.venv/
+/images/
+/reference/
+*.zip
+*.bundle
+*.log

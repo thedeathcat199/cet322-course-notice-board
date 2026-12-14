@@ -1,6 +1,6 @@
 import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from threading import Lock
 
 from bson import ObjectId
@@ -15,23 +15,64 @@ APP_USER = "noticeboard"
 PUBLISHED = "published"
 ARCHIVED = "archived"
 NOTICE_ORDER = [("pinned", DESCENDING), ("created_at", DESCENDING), ("_id", DESCENDING)]
-DEMO_NOTICES = (
-    {
-        "_id": "sample-1", "course": "CET322", "type": "announcement", "pinned": True,
-        "title": "Cloud project checkpoint",
-        "body": "Bring the running board, the Docker container status, and a notice that survives a restart. Synthetic course example.",
-    },
-    {
-        "_id": "sample-2", "course": "CET322", "type": "lab", "pinned": False,
-        "title": "Kubernetes scaling rehearsal",
-        "body": "Start with two ready web Pods, delete one to watch its replacement, then scale the Deployment to four.",
-    },
-    {
-        "_id": "sample-3", "course": "CET365", "type": "deadline", "pinned": False,
-        "title": "VM network notes",
-        "body": "For the practice submission, record the guest IP, network type, and how the host reaches the web service.",
-    },
-)
+
+
+def starter_notices(now):
+    """Date the initial course material once, when the board is first opened."""
+    def notice(key, course, kind, title, body, *, days_ago, pinned=False, due_in=None):
+        return {
+            "_id": key, "course": course, "type": kind,
+            "title": title, "body": body, "pinned": pinned, "state": PUBLISHED,
+            "created_at": (now - timedelta(days=days_ago)).isoformat(timespec="milliseconds"),
+            "due_date": (now.date() + timedelta(days=due_in)).isoformat() if due_in is not None else "",
+        }
+
+    demo_day = (now.date() + timedelta(days=2)).strftime("%A")
+    yield notice(
+        "cloud-demos", "CET322", "announcement", "Cloud project demos",
+        f"We’ll start on {demo_day} at 10 am in Lab 3. Each team has eight minutes. Have your VMs running before I call your group.",
+        days_ago=0, pinned=True,
+    )
+    yield notice(
+        "routing-lab", "CET365", "lab", "Routing lab moved to B12",
+        "Meet me in B12 for our next lab. Bring your Packet Tracer file from last week. We’ll use it to set up static routes.",
+        days_ago=1, pinned=True,
+    )
+    yield notice(
+        "database-submission", "CET310", "deadline", "Submit your ER diagram",
+        "Upload one PDF per pair by 11:59 pm. Mark the primary keys and show the cardinality at both ends of each relationship.",
+        days_ago=1, due_in=3,
+    )
+    yield notice(
+        "pods-lab", "CET322", "lab", "Kubernetes lab checklist",
+        "Start Minikube before class and check that your node is Ready. We’ll delete a web Pod together and watch its replacement start.",
+        days_ago=2,
+    )
+    yield notice(
+        "sql-help", "CET310", "announcement", "Extra office hours for SQL",
+        "I’ll be in room C204 on Tuesday from 1 to 3 pm. Bring a query you’ve tried and the result you expected. No appointment needed.",
+        days_ago=2,
+    )
+    yield notice(
+        "subnetting-sheet", "CET365", "deadline", "Subnetting worksheet",
+        "Hand in questions 1–6 on the course portal by 6 pm. Show how you found the network and broadcast addresses for each subnet.",
+        days_ago=3, due_in=2,
+    )
+    yield notice(
+        "cloud-report", "CET322", "deadline", "Final deployment report",
+        "One team member should submit the report and source ZIP by 5 pm. Include your hybrid diagram and timing table. Leave passwords out of screenshots.",
+        days_ago=4, due_in=6,
+    )
+    yield notice(
+        "network-quiz", "CET365", "announcement", "Quiz 2 review session",
+        "We’ll spend the first 20 minutes of Thursday’s lecture on the DNS and DHCP questions. Bring your marked quiz so we can compare answers.",
+        days_ago=5,
+    )
+    yield notice(
+        "sql-joins", "CET310", "lab", "Working with SQL joins",
+        "Download the bookstore database from Week 8 and import it before class. Check that you can list the books without a matching sale.",
+        days_ago=6,
+    )
 
 
 def timestamp():
@@ -82,12 +123,11 @@ class NoticeStore:
             self.collection.create_index(
                 [("state", ASCENDING), ("course", ASCENDING), ("type", ASCENDING), *NOTICE_ORDER]
             )
-            now = timestamp()
-            for example in DEMO_NOTICES:
+            for example in starter_notices(datetime.now(timezone.utc)):
                 try:
                     self.collection.update_one(
                         {"_id": example["_id"]},
-                        {"$setOnInsert": {**example, "state": PUBLISHED, "due_date": "", "created_at": now}},
+                        {"$setOnInsert": example},
                         upsert=True,
                     )
                 except DuplicateKeyError:

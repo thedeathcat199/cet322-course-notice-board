@@ -2,6 +2,8 @@
 
 Students can sign in to a read-only view, then search and filter published notices. Instructors can publish, edit, pin, and archive notices, then restore them when needed. The web app connects directly to MongoDB using PyMongo and a database-specific user.
 
+The December update adds the night-city theme, grid and list views, a keyboard-navigable notice reader, and nine sample notices for new databases. The app uses Python's built-in HTTP server, not Flask. See [How it works](docs/HOW_IT_WORKS.md) for the request flow and [Deployment notes](DEPLOYMENT.md) for the four lab setups. This repository contains source and templates, not a live service or database.
+
 ## Run the Docker and Kubernetes lab
 
 Start Docker Desktop with Linux containers on Windows, or start Docker Engine on Ubuntu. Have Python 3.10+, Docker Compose v2, minikube, and kubectl on the same machine. Open a terminal in this project folder.
